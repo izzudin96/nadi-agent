@@ -77,9 +77,8 @@ func powerSupplies(root string) (batts, mains []string, err error) {
 		return nil, nil, err
 	}
 	for _, e := range entries {
-		if !e.IsDir() {
-			continue
-		}
+		// Entries in /sys/class/power_supply are symlinks, so do not filter
+		// on IsDir(); reading through them follows the link.
 		dir := filepath.Join(root, e.Name())
 		switch readStringFile(filepath.Join(dir, "type")) {
 		case "Battery":

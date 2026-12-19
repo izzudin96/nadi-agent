@@ -131,6 +131,38 @@ func TestBatteryDischarging(t *testing.T) {
 	}
 }
 
+// Real /sys/class/power_supply entries are symlinks into the device tree.
+func TestBatterySymlinkedSupplies(t *testing.T) {
+	root := t.TempDir()
+	devices := t.TempDir()
+	writeSupply(t, devices, "macsmc-ac", map[string]string{
+		"type":   "Mains",
+		"online": "1",
+	})
+	writeSupply(t, devices, "macsmc-battery", map[string]string{
+		"type":     "Battery",
+		"capacity": "98",
+		"status":   "Full",
+	})
+	for _, name := range []string{"macsmc-ac", "macsmc-battery"} {
+		if err := os.Symlink(filepath.Join(devices, name), filepath.Join(root, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	withPowerSupplyDir(t, root)
+
+	metrics, err := batteryMetrics(context.Background())
+	if err != nil {
+		t.Fatalf("batteryMetrics() error = %v", err)
+	}
+	if got := metricValue(t, metrics, "battery.percent"); got != 98 {
+		t.Errorf("battery.percent = %v, want 98", got)
+	}
+	if got := metricValue(t, metrics, "battery.plugged_in"); got != 1 {
+		t.Errorf("battery.plugged_in = %v, want 1", got)
+	}
+}
+
 // No Mains supply: fall back to the battery status for plugged_in.
 func TestBatteryNoMainsFallsBackToStatus(t *testing.T) {
 	root := t.TempDir()
